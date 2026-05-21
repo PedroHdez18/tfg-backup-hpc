@@ -126,15 +126,8 @@ def main():
         logging.error("Uso incorrecto. Ejecuta: python3 backup_save.py <fichero.txt o carpeta/>")
         sys.exit(1)
     entrada = sys.argv[1]
-    conn = conectar_bd()
-    if os.path.isdir(entrada):
-        ficheros = [os.path.join(entrada, f) for f in os.listdir(entrada) if f.endswith(".txt")]
-        for f in sorted(ficheros):
-            procesar_unidad_lote(conn, f)
-    else:
-        procesar_unidad_lote(conn, entrada)
-    conn.close()
-    logging.info("=== PROCESO GLOBAL FINALIZADO ===")
-
-if __name__ == "__main__":
-    main()
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"FALLO CRITICO: {e}")
+    finally:
+        cursor.close()
