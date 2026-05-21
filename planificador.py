@@ -92,6 +92,7 @@ MAX_SUBDIRS_THRESHOLD = 50
 
 OUTPUT_DIR = "output_chunks_v8_all" 
 
+
 def log_message(message, is_error=False):
     """Logging con flush."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -147,3 +148,60 @@ class ChunkManager:
         except IOError as e:
             log_message(f"Error escribiendo {filepath}: {e}", is_error=True)
 
+def has_files_in_root(directory_path):
+    """
+    DETECTA FICHEROS SUELTOS.
+    Usa 'find' para ver si hay al menos un fichero en la raíz del directorio.
+    Retorna True si hay ficheros (lo que nos obliga a no dividir).
+    """
+    # find [path] -maxdepth 1 -type f -print -quit
+    # Encuentra ficheros, imprime el primero y sale inmediatamente (muy rápido).
+    cmd = ['find', directory_path, '-maxdepth', '1', '-type', 'f', '-print', '-quit']
+    try:
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, check=False
+        )
+        return bool(result.stdout.strip())
+    except Exception:
+        return False # Ante error, asumimos False para no bloquear, o True para ser conservadores.
+
+def get_subdirectories_info(directory_path):
+    """
+    Obtiene SOLO los subdirectorios hijos y el tamaño TOTAL del padre.
+    Usa 'du --max-depth=1 -b'.
+    """
+    items = []
+    clean_path = os.path.realpath(directory_path)
+    
+    # IMPORTANTE: NO usamos -a. Solo queremos directorios.
+    cmd = ['du', '--max-depth=1', '-b', clean_path]
+
+    try:
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, check=False,
+            encoding='utf-8', errors='ignore'
+        )
+        
+        total_size_parent = 0
+        
+        for line in result.stdout.splitlines():
+            parts = line.split('\t')
+            if len(parts) < 2: continue
+            try:
+                size = int(parts[0])
+                path = parts[1]
+                
+                # du devuelve una línea con el total del padre (la ruta scanneada)
+                if os.path.realpath(path) == clean_path:
+                    total_size_parent = size
+                    continue
+                
+                items.append({'path': path, 'size': size})
+            except ValueError:
+                continue
+                
+        return items, total_size_parent
+
+    except Exception as e:
+        log_message(f"Error escaneando {clean_path}: {e}", is_error=True)
+        return [], 0
