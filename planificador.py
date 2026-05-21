@@ -91,3 +91,59 @@ MAX_CHUNK_SIZE_BYTES = MAX_CHUNK_SIZE_TB * (1024**4)
 MAX_SUBDIRS_THRESHOLD = 50 
 
 OUTPUT_DIR = "output_chunks_v8_all" 
+
+def log_message(message, is_error=False):
+    """Logging con flush."""
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    prefix = "ERROR" if is_error else "INFO"
+    print(f"[{now}] [{prefix}] {message}", file=sys.stderr if is_error else sys.stdout, flush=True)
+
+class ChunkManager:
+    """Gestor de Estado Global."""
+    def __init__(self, output_base_name):
+        self.output_base_name = output_base_name
+        self.chunk_counter = 1
+        self.current_paths = []
+        self.current_size = 0
+
+    def add_directory(self, path, size):
+        """
+        Añade UN DIRECTORIO al lote.
+        """
+        # Si el directorio es GIGANTE (>3TB), va a un chunk aislado inmediatamente.
+        # Esto pasará cuando tengamos que coger un padre entero por tener ficheros sueltos.
+        if size > MAX_CHUNK_SIZE_BYTES:
+            log_message(f"¡Directorio GIGANTE indivisible!: {path} ({size/1024**4:.2f} TiB)", is_error=True)
+            self.flush()
+            self._write_file([path], is_giant=True)
+            return
+
+        # Lógica estándar de llenado
+        if self.current_size + size <= MAX_CHUNK_SIZE_BYTES:
+            self.current_paths.append(path)
+            self.current_size += size
+        else:
+            self.flush()
+            self.current_paths = [path]
+            self.current_size = size
+
+    def flush(self):
+        if self.current_paths:
+            self._write_file(self.current_paths, is_giant=False)
+            self.current_paths = []
+            self.current_size = 0
+
+    def _write_file(self, paths, is_giant=False):
+        suffix = "_GIGANTE" if is_giant else ""
+        filename = f"{self.output_base_name}_chunk_{self.chunk_counter}{suffix}.txt"
+        filepath = os.path.join(OUTPUT_DIR, filename)
+        
+        try:
+            with open(filepath, 'w', encoding='utf-8') as f:
+                for p in paths:
+                    f.write(p + "\n")
+            log_message(f"Chunk Generado: {filename} ({len(paths)} directorios)")
+            self.chunk_counter += 1
+        except IOError as e:
+            log_message(f"Error escribiendo {filepath}: {e}", is_error=True)
+
