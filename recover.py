@@ -85,10 +85,6 @@ def ejecutar_restore(backup_id, ruta_destino):
         ]
         
         logging.info(f"[NetWorker] Solicitando carga de cinta y extracción de datos... (Esto puede tardar)")
-
-
-      
-        logging.info(f"[NetWorker] Solicitando carga de cinta y extracción de datos... (Esto puede tardar)")
         
         # Ejecutamos desviando la salida verbosa al fichero físico txt
         with open(fichero_log_masivo, "w") as f_out:
@@ -111,3 +107,23 @@ def ejecutar_restore(backup_id, ruta_destino):
         """, (estado_final, fichero_log_masivo, fecha_fin, id_restore))
         
         conn.commit()
+
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"FALLO CRÍTICO EN SCRIPT: {e}")
+    finally:
+        cursor.close()
+        conn.close()
+        logging.info("=== PROCESO DE RESTORE FINALIZADO ===")
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        print("Uso: python3 ejecutor_recover.py <ID_OPERACION_BACKUP> <RUTA_DESTINO>")
+        sys.exit(1)
+        
+    try:
+        backup_input_id = int(sys.argv[1])
+        ruta_destino_input = sys.argv[2]
+        ejecutar_restore(backup_input_id, ruta_destino_input)
+    except ValueError:
+        print("Error: El ID del backup debe ser un número entero.")
