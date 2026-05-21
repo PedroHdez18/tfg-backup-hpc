@@ -38,14 +38,14 @@ CREATE TABLE operaciones_backup (
     log_salida TEXT
 );
 
--- -- 4. Tabla de Operaciones de Restore (Diseño Definitivo, Simétrico y Estilizado)
--- CREATE TABLE operaciones_restore (
---     id SERIAL PRIMARY KEY,
---     backup_id INT REFERENCES operaciones_backup(id),                    -- Vínculo con el backup original
---     path_origen_cinta VARCHAR(1000),                                    -- Carpeta recuperada desde la cinta
---     path_destino_local VARCHAR(1000),                                   -- Destino local de la restauración
---     fecha_inicio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,                   -- Timestamp de inicio del restore
---     fecha_fin TIMESTAMP,                                                -- Timestamp de finalización del restore
---     estado VARCHAR(20) CHECK (estado IN ('PENDING', 'running', 'COMPLETED', 'FAILED')), -- Control de estados
---     log_salida TEXT                                                     -- Ruta absoluta al log físico detallado .txt
--- );
+-- 4. Tabla de Operaciones de Restore (Diseño Definitivo, Simétrico y Estilizado)
+CREATE TABLE operaciones_restore (
+    id SERIAL PRIMARY KEY,
+    backup_id INT REFERENCES operaciones_backup(id),                    -- Vínculo con el backup original
+    path_origen_cinta VARCHAR(1000),                                    -- Carpeta recuperada desde la cinta
+    path_destino_local VARCHAR(1000),                                   -- Destino local de la restauración
+    fecha_inicio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,                   -- Timestamp de inicio del restore
+    fecha_fin TIMESTAMP,                                                -- Timestamp de finalización del restore
+    estado VARCHAR(20) CHECK (estado IN ('PENDING', 'running', 'COMPLETED', 'FAILED')), -- Control de estados
+    log_salida TEXT                                                     -- Ruta absoluta al log físico detallado .txt
+);
