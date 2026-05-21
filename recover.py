@@ -85,3 +85,29 @@ def ejecutar_restore(backup_id, ruta_destino):
         ]
         
         logging.info(f"[NetWorker] Solicitando carga de cinta y extracción de datos... (Esto puede tardar)")
+
+
+      
+        logging.info(f"[NetWorker] Solicitando carga de cinta y extracción de datos... (Esto puede tardar)")
+        
+        # Ejecutamos desviando la salida verbosa al fichero físico txt
+        with open(fichero_log_masivo, "w") as f_out:
+            proceso = subprocess.run(comando_recover, stdout=f_out, stderr=subprocess.STDOUT)
+
+        # 5. Determinar el estado final ('COMPLETED' o 'FAILED')
+        if proceso.returncode == 0:
+            estado_final = 'COMPLETED'
+            logging.info(f"EXITO: Los datos han sido recuperados en {ruta_destino}")
+        else:
+            estado_final = 'FAILED'
+            logging.error(f"FALLO: El proceso de recover devolvió código {proceso.returncode}")
+
+        # 6. Actualizar el registro guardando estado final, ruta del log y la fecha_fin real
+        fecha_fin = datetime.now()
+        cursor.execute("""
+            UPDATE operaciones_restore 
+            SET estado = %s, log_salida = %s, fecha_fin = %s 
+            WHERE id = %s
+        """, (estado_final, fichero_log_masivo, fecha_fin, id_restore))
+        
+        conn.commit()
