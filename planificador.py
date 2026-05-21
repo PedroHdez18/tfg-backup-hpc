@@ -246,3 +246,27 @@ def process_directory(directory_to_scan, chunk_manager):
     for subdir in subdirs:
         process_directory(subdir['path'], chunk_manager)
 
+def main():
+    log_message("--- INICIANDO PLANIFICADOR V8 (Solo Directorios Estricto) ---")
+    
+    if not BASE_DIRS_A_ESCANEAR:
+        log_message("ERROR: Lista vacía.", is_error=True)
+        sys.exit(1)
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    for base_dir in BASE_DIRS_A_ESCANEAR:
+        if not os.path.exists(base_dir):
+            continue
+            
+        log_message(f"--- RAÍZ: {base_dir} ---")
+        output_base_name = os.path.basename(base_dir.rstrip('/'))
+        manager = ChunkManager(output_base_name)
+        
+        process_directory(base_dir, manager)
+        manager.flush()
+
+    log_message("--- FIN DEL PROCESO ---")
+
+if __name__ == "__main__":
+    main()
