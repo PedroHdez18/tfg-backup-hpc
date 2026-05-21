@@ -117,8 +117,44 @@ def procesar_unidad_lote(conn, ruta_fichero):
                         (lote_id, ssid, cloneid, client, name, savetime, sumsize, ssflags, volumen_cinta, fecha_inicio, fecha_fin, estado, log_salida) 
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
                     """
-
-
+                    
+                    cursor.execute(query_op, (
+                        lote_id, 
+                        n_ssid, 
+                        n_cloneid, 
+                        n_client, 
+                        n_name, 
+                        int(n_savetime), 
+                        int(n_totalsize), 
+                        n_ssflags, 
+                        n_volume,             
+                        fecha_inicio_backup,  
+                        datetime.now(),       
+                        'COMPLETED',          
+                        log_salida_bd         
+                    ))
+                    conn.commit()
+                    logging.info(f"EXITO TOTAL: SSID: {n_ssid}, Tamaño: {n_totalsize} bytes, Cinta: {n_volume}")
+                except (IndexError, ValueError) as parse_error:
+                     logging.error(f"Fallo parseando salida de mminfo: {parse_error}")
+            else:
+                logging.error(f"Error en mminfo: {resultado_mminfo.stderr}")
+        else:
+            logging.error(f"El backup falló con código: {resultado_save.returncode}")
+            
+            query_op_fallo = """
+                INSERT INTO operaciones_backup 
+                (lote_id, fecha_inicio, fecha_fin, estado, log_salida) 
+                VALUES (%s, %s, %s, %s, %s);
+            """
+            cursor.execute(query_op_fallo, (lote_id, fecha_inicio_backup, datetime.now(), 'FAILED', log_salida_bd))
+            conn.commit()
+            
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"FALLO CRITICO: {e}")
+    finally:
+        cursor.close()
 
 def main():
     logging.info("=== INICIANDO SCRIPT EJECUTOR DE BACKUPS ===")
@@ -126,8 +162,15 @@ def main():
         logging.error("Uso incorrecto. Ejecuta: python3 backup_save.py <fichero.txt o carpeta/>")
         sys.exit(1)
     entrada = sys.argv[1]
-    except Exception as e:
-        conn.rollback()
-        logging.error(f"FALLO CRITICO: {e}")
-    finally:
-        cursor.close()
+    conn = conectar_bd()
+    if os.path.isdir(entrada):
+        ficheros = [os.path.join(entrada, f) for f in os.listdir(entrada) if f.endswith(".txt")]
+        for f in sorted(ficheros):
+            procesar_unidad_lote(conn, f)
+    else:
+        procesar_unidad_lote(conn, entrada)
+    conn.close()
+    logging.info("=== PROCESO GLOBAL FINALIZADO ===")
+
+if __name__ == "__main__":
+    main()
