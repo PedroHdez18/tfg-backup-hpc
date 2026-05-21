@@ -205,3 +205,44 @@ def get_subdirectories_info(directory_path):
     except Exception as e:
         log_message(f"Error escaneando {clean_path}: {e}", is_error=True)
         return [], 0
+
+def process_directory(directory_to_scan, chunk_manager):
+    """
+    Lógica V8: Caja Opaca.
+    """
+    log_message(f"Analizando: {directory_to_scan}")
+
+    # 1. Obtenemos lista de subdirectorios y el peso TOTAL de la carpeta actual
+    subdirs, total_size = get_subdirectories_info(directory_to_scan)
+
+    # --- REGLA 1: Si cabe entero, nos lo llevamos entero ---
+    if total_size <= MAX_CHUNK_SIZE_BYTES:
+        chunk_manager.add_directory(directory_to_scan, total_size)
+        return
+
+    # --- REGLA 2: Si pesa mucho, miramos si estamos OBLIGADOS a llevárnoslo entero ---
+    
+    # 2.A: ¿Hay ficheros sueltos? Si hay ficheros, no podemos listarlos en el chunk.
+    # Solución: Coger la carpeta padre entera.
+    if has_files_in_root(directory_to_scan):
+        log_message(f"DIR > 3TB con FICHEROS SUELTOS: {directory_to_scan}. No se divide.")
+        chunk_manager.add_directory(directory_to_scan, total_size)
+        return
+
+    # 2.B: ¿Hay demasiados hijos? Si hay 200 carpetas, mejor coger 1 padre que 200 hijos.
+    if len(subdirs) > MAX_SUBDIRS_THRESHOLD:
+        log_message(f"DIR > 3TB con demasiados hijos ({len(subdirs)}): {directory_to_scan}. No se divide.")
+        chunk_manager.add_directory(directory_to_scan, total_size)
+        return
+
+    # --- REGLA 3: Si llegamos aquí, es un directorio "limpio" ---
+    # Es grande, no tiene ficheros sueltos, y tiene pocos subdirectorios.
+    # Es seguro entrar y dividirlo.
+    log_message(f"Dividiendo DIR Gigante Limpio: {directory_to_scan}")
+    
+    # Ordenamos para procesar los grandes primero
+    subdirs.sort(key=lambda x: x['size'], reverse=True)
+    
+    for subdir in subdirs:
+        process_directory(subdir['path'], chunk_manager)
+
