@@ -39,3 +39,20 @@ def conectar_bd():
     except Exception as e:
         logging.error(f"No se pudo conectar a la BD: {e}")
         sys.exit(1)
+
+def ejecutar_restore(backup_id, ruta_destino):
+    # Aseguramos que los directorios existan
+    os.makedirs(CARPETA_LOGS_MASIVOS, exist_ok=True)
+    os.makedirs(ruta_destino, exist_ok=True)
+
+    conn = conectar_bd()
+    cursor = conn.cursor()
+
+    try:
+        logging.info(f"=== INICIANDO PETICIÓN DE RESTORE PARA BACKUP ID: {backup_id} ===")
+        logging.info(f"Ruta de destino solicitada: {ruta_destino}")
+        
+        # 1. Obtener los datos del backup original
+        cursor.execute("SELECT ssid, cloneid, name, volumen_cinta FROM operaciones_backup WHERE id = %s", (backup_id,))
+        resultado = cursor.fetchone()
+        
