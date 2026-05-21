@@ -148,6 +148,7 @@ class ChunkManager:
         except IOError as e:
             log_message(f"Error escribiendo {filepath}: {e}", is_error=True)
 
+
 def has_files_in_root(directory_path):
     """
     DETECTA FICHEROS SUELTOS.
@@ -245,6 +246,7 @@ def process_directory(directory_to_scan, chunk_manager):
     
     for subdir in subdirs:
         process_directory(subdir['path'], chunk_manager)
+
 
 def main():
     log_message("--- INICIANDO PLANIFICADOR V8 (Solo Directorios Estricto) ---")
