@@ -56,3 +56,32 @@ def ejecutar_restore(backup_id, ruta_destino):
         cursor.execute("SELECT ssid, cloneid, name, volumen_cinta FROM operaciones_backup WHERE id = %s", (backup_id,))
         resultado = cursor.fetchone()
         
+        if not resultado:
+            logging.error(f"No se encontró un backup con el ID {backup_id} en la base de datos.")
+            return
+            
+        ssid, cloneid, ruta_original, volumen = resultado
+        logging.info(f"Datos recuperados - SSID: {ssid}, Ruta: {ruta_original}, Cinta: {volumen}")
+
+        # 2. Registrar el inicio con estado 'running' (Sin comando_ejecutado)
+        cursor.execute("""
+            INSERT INTO operaciones_restore (backup_id, path_origen_cinta, path_destino_local, estado) 
+            VALUES (%s, %s, %s, 'running') RETURNING id;
+        """, (backup_id, ruta_original, ruta_destino))
+        id_restore = cursor.fetchone()[0]
+        conn.commit()
+        logging.info(f"Registrado en BD operaciones_restore con ID {id_restore} (running).")
+
+        # 3. Preparar el archivo de log físico para el volcado masivo
+        fecha_actual = datetime.now()
+        fichero_log_masivo = os.path.join(CARPETA_LOGS_MASIVOS, f"recover_ID{backup_id}_{fecha_actual.strftime('%Y%m%d_%H%M%S')}.txt")
+        
+        # 4. Construir y ejecutar el comando recover de NetWorker
+        comando_recover = [
+            "recover", "-s", NETWORKER_SERVER, 
+            "-S", f"{ssid}/{cloneid}", 
+            "-d", ruta_destino, 
+            ruta_original
+        ]
+        
+        logging.info(f"[NetWorker] Solicitando carga de cinta y extracción de datos... (Esto puede tardar)")
