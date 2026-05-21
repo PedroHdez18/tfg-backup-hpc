@@ -1,0 +1,7 @@
+logs_backup/
+lotes_generados/
+__pycache__/
+logs/
+log/
+all_lotes/
+pruebas/
